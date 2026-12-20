@@ -1,0 +1,32 @@
+# ============================================================
+# Configuração da Cloudflare Worker "mercadoverde"
+# ============================================================
+# A mesma Worker serve os arquivos estáticos da raiz
+# (index.html, style.css, app.js, produtos.js) e responde
+# às rotas /api/* falando com o banco D1.
+
+name = "mercadoverde"
+main = "src/worker.js"
+compatibility_date = "2025-01-01"
+
+# Arquivos estáticos na raiz do projeto.
+# run_worker_first: só /api/* passa pelo código da Worker;
+# o resto é servido direto como arquivo.
+[assets]
+directory = "."
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
+
+# Banco de dados D1 (SQLite).
+# >>> PASSO MANUAL: crie o banco (README, passo 1) e cole o
+# >>> database_id dele na linha abaixo, substituindo o texto
+# >>> entre aspas. Sem isso, a API não funciona.
+[[d1_databases]]
+binding = "DB"
+database_name = "mercadoverde"
+database_id = "COLE_AQUI_O_DATABASE_ID_DO_D1"
+
+# Segredos NÃO vão neste arquivo (ele vai para o GitHub!).
+# O SETUP_TOKEN (criação do admin) é cadastrado com:
+#   npx wrangler secret put SETUP_TOKEN
+# Veja o README.md.

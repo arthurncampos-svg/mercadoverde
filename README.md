@@ -1,125 +1,157 @@
-# Loja Laboratório
+# Mercado Verde — Loja Laboratório (v2: com banco de dados)
 
-Site de teste para aprender como uma loja funciona: vitrine de produtos,
-carrinho de compras e checkout. É um site **estático** (HTML + CSS + JS puro,
-sem framework e sem build), feito para hospedar na **Cloudflare Pages**.
+Loja de teste para aprender como uma loja funciona: vitrine, carrinho,
+**cadastro e login de usuários**, checkout que **grava o pedido num banco
+de dados** e um **usuário admin** que enxerga todos os pedidos.
 
-> ⚠️ **É um laboratório.** O pagamento é simulado — nenhum valor é cobrado,
-> nenhum pedido é registrado em servidor nenhum. Não divulgue como loja real
-> até ligar um provedor de pagamento de verdade (veja abaixo).
+> ⚠️ **É um laboratório.** O pagamento continua simulado — nenhum valor é
+> cobrado. Mas cadastro, login e pedidos agora são de verdade, guardados
+> no banco. Não divulgue como loja real até ligar um provedor de
+> pagamento (veja o final deste guia).
+
+## Como funciona (arquitetura em linguagem simples)
+
+```
+navegador  ──►  Cloudflare Worker  ──►  banco D1 (SQLite)
+(página)        (src/worker.js)         (tabelas: usuarios,
+                                         sessoes, pedidos)
+```
+
+- A **página** (index.html + app.js) mostra a vitrine e o carrinho, e
+  conversa com o servidor por rotas `/api/...`.
+- A **Worker** é o servidor: confere senha, cria sessão, recalcula o
+  total do pedido (não confia no valor que o navegador manda) e grava
+  no banco. Ela também serve os arquivos da página.
+- O **D1** é o banco SQLite da Cloudflare, gratuito no plano free.
+- **Senha**: guardada só como hash PBKDF2 com salt — nunca em texto puro.
+- **Sessão**: cookie `HttpOnly` com token aleatório; no banco fica só o
+  hash do token, válido por 7 dias. "Sair" apaga a sessão do banco.
 
 ## Arquivos
 
-| Arquivo        | O que é                                                              |
-| -------------- | -------------------------------------------------------------------- |
-| `index.html`   | A página: vitrine, painel do carrinho, checkout e confirmação        |
-| `style.css`    | O visual (responsivo, mobile primeiro)                               |
-| `produtos.js`  | **A lista de produtos** — é aqui que você edita nome, preço e texto  |
-| `app.js`       | A lógica: carrinho, quantidades, total, checkout e pagamento         |
-| `README.md`    | Este guia                                                            |
+| Arquivo          | O que é                                                        |
+| ---------------- | -------------------------------------------------------------- |
+| `index.html`     | A página: vitrine, carrinho, conta, checkout, pedidos          |
+| `style.css`      | O visual (responsivo, mobile primeiro)                         |
+| `produtos.js`    | Produtos da **vitrine** (nome, preço, descrição)               |
+| `app.js`         | Lógica no navegador: carrinho, login, pedidos                  |
+| `src/worker.js`  | **O servidor**: API de cadastro/login/pedidos                  |
+| `src/catalogo.js`| Preços **oficiais** no servidor (cópia de produtos.js!)        |
+| `schema.sql`     | Criação das tabelas do banco                                   |
+| `wrangler.toml`  | Configuração da Worker + ligação com o banco D1                |
+| `README.md`      | Este guia                                                      |
 
-## Como testar no seu computador
+> 💡 Ao trocar produtos/preços, edite **produtos.js E src/catalogo.js**
+> (a vitrine e o servidor precisam concordar).
 
-**Jeito rápido:** abra o `index.html` com dois cliques no navegador.
-Funciona porque não há build nem servidor envolvido.
+## Passo a passo para colocar no ar
 
-**Jeito mais parecido com o site publicado** (servidor local simples).
-Na pasta do projeto, rode um destes e abra o endereço que ele mostrar:
+Você precisa do Node instalado e da ferramenta da Cloudflare, o
+**wrangler** (não precisa instalar global: `npx wrangler` baixa e roda).
+
+### 1. Criar o banco D1
 
 ```bash
-# Se tiver Python:
-python -m http.server 8000
-# depois abra http://localhost:8000
-
-# Se tiver Node:
-npx serve .
+npx wrangler login                 # abre o navegador para autorizar
+npx wrangler d1 create mercadoverde
 ```
 
-Teste o fluxo completo: adicionar produtos → abrir o carrinho → mudar
-quantidades → finalizar compra → preencher nome e e-mail → pagar (simulado)
-→ ver a confirmação com número de pedido. Repare que o carrinho **sobrevive
-a fechar e reabrir a página** (fica salvo no `localStorage` do navegador).
+O comando mostra um `database_id`. **Cole esse id no `wrangler.toml`**,
+na linha `database_id = "COLE_AQUI_O_DATABASE_ID_DO_D1"`, substituindo o
+texto entre aspas. (Também dá para criar pelo painel:
+dash.cloudflare.com → Storage & Databases → D1.)
+
+### 2. Criar as tabelas
+
+```bash
+npx wrangler d1 execute mercadoverde --remote --file=schema.sql
+```
+
+### 3. Criar o segredo de setup e o usuário admin
+
+O admin é criado **uma única vez**, protegido por um segredo que só você
+conhece. Invente uma frase longa e aleatória (ex.: gerada num gerenciador
+de senhas) e cadastre como segredo da Worker — ele **nunca** vai para o
+GitHub:
+
+```bash
+npx wrangler secret put SETUP_TOKEN   # cole o segredo quando pedir
+```
+
+Depois de publicar (passo 4), crie o admin chamando a rota de setup uma
+vez (troque os valores pelos seus; use uma senha forte, só sua):
+
+```bash
+curl -X POST https://mercadoverde.arthur-ncampos.workers.dev/api/setup-admin \
+  -H "Content-Type: application/json" \
+  -d '{"token":"SEU_SEGREDO","nome":"Arthur","email":"seu@email.com","senha":"SUA_SENHA_FORTE"}'
+```
+
+Se responder `{"usuario":{...,"papel":"admin"}}`, deu certo. A partir daí
+a rota se recusa a criar outro admin, mesmo com o token certo. Depois
+disso você pode apagar o segredo: `npx wrangler secret delete SETUP_TOKEN`.
+
+### 4. Publicar
+
+Se o repositório já está conectado na Cloudflare (deploy automático a
+cada push), basta commitar e dar push — incluindo o `wrangler.toml` com
+o `database_id` preenchido (o id do banco não é segredo). Senão:
+
+```bash
+npx wrangler deploy
+```
+
+### 5. Testar
+
+1. Abra o site, clique em **Entrar → Cadastre-se**, crie uma conta de
+   cliente e faça um pedido de teste.
+2. Em **Meus pedidos** (topo), o pedido aparece com número real.
+3. Saia, entre com a conta **admin** e clique em **Pedidos (admin)**:
+   todos os pedidos, com comprador, itens, total e data.
+
+## Testar no seu computador (sem publicar)
+
+```bash
+npx wrangler d1 execute mercadoverde --local --file=schema.sql
+# crie um arquivo .dev.vars com:  SETUP_TOKEN=segredo-de-teste-local
+npx wrangler dev
+```
+
+Abra o endereço que ele mostrar (geralmente http://localhost:8787).
+O banco local é separado do banco de verdade. O `.dev.vars` está no
+`.gitignore` — segredo local também não vai para o GitHub.
 
 ## Como trocar os produtos
 
-Abra o `produtos.js` e edite a lista `PRODUTOS`. Cada produto tem:
-
-- `id` — identificador único, sem espaços (ex.: `"ebook-financas"`)
-- `nome` — nome na vitrine
-- `preco` — preço em reais com ponto nos centavos (`49.90` = R$ 49,90)
-- `descricao` — uma frase curta
-
-Para adicionar, copie um bloco `{ ... }` e cole abaixo separando com vírgula.
-Para remover, apague o bloco. Salve e recarregue a página — pronto.
-
-## Como publicar na Cloudflare Pages
-
-### Opção A — upload direto da pasta (mais rápido para testar)
-
-1. Entre em [dash.cloudflare.com](https://dash.cloudflare.com) → **Workers & Pages**.
-2. **Create** → aba **Pages** → **Upload assets**.
-3. Dê um nome ao projeto (ex.: `loja-laboratorio`) — o endereço fica
-   `loja-laboratorio.pages.dev`.
-4. Arraste a pasta `loja-laboratorio` (ou o `.zip` dela) e clique em
-   **Deploy site**.
-5. Para atualizar depois: abra o projeto → **Create new deployment** e
-   suba a pasta de novo.
-
-### Opção B — via Git (melhor para evoluir o projeto)
-
-1. Suba esta pasta para um repositório no GitHub.
-2. Na Cloudflare: **Workers & Pages** → **Create** → **Pages** →
-   **Connect to Git** e escolha o repositório.
-3. Configuração de build: **nenhuma** — deixe o comando de build vazio e o
-   diretório de saída como `/` (a raiz), porque o site já está pronto.
-4. **Save and Deploy**. A partir daí, cada `git push` publica sozinho.
-
-Depois, se quiser, dá para ligar um domínio ou subdomínio seu
-(ex.: `loja.seudominio.com.br`) nas configurações do projeto em
-**Custom domains**.
+Edite a lista em `produtos.js` (vitrine) **e** os preços em
+`src/catalogo.js` (servidor, em centavos: `4990` = R$ 49,90). Salve,
+faça push e pronto.
 
 ## Como ligar pagamento de verdade depois
 
-Hoje o botão de pagar é **simulado**. No `app.js` existe uma constante
-`LINK_PAGAMENTO` vazia — é o ponto único de integração. As opções reais
-no Brasil, da mais simples para a mais completa:
+Hoje o botão de pagar é **simulado** (mas o pedido já grava no banco).
+No `app.js` existe a constante `LINK_PAGAMENTO` vazia. Opções no Brasil:
 
-1. **Link de pagamento (Mercado Pago)** — no painel do Mercado Pago você
-   cria um link de cobrança (aceita Pix e cartão) e cola o endereço na
-   constante `LINK_PAGAMENTO`. O botão passa a redirecionar o comprador
-   para a página segura do Mercado Pago. Limitação: o link tem valor fixo,
-   então funciona bem para **um produto por vez**, não para um carrinho
-   com total variável.
-2. **Pix via provedor** — provedores como Mercado Pago, Efí (Gerencianet)
-   ou Asaas geram um QR Code Pix por pedido, no valor exato do carrinho.
-   Isso já exige um pequeno backend (ex.: uma Cloudflare Worker) para criar
-   a cobrança e receber a confirmação do pagamento via webhook.
-3. **Stripe** — checkout hospedado da Stripe, também com backend para criar
-   a sessão de pagamento. Bom para cartão; para Pix, o Mercado Pago costuma
-   ser o caminho mais direto no Brasil.
+1. **Link de pagamento (Mercado Pago)** — valor fixo, um produto por vez.
+2. **Pix via provedor** (Mercado Pago, Efí, Asaas) — QR Code por pedido,
+   no valor exato; a Worker que já existe é o backend para isso, e o
+   webhook do provedor confirma o pagamento e muda o status do pedido.
+3. **Stripe** — checkout hospedado; bom para cartão.
 
-> 🔒 **Regra de ouro:** nunca colete número de cartão no seu próprio site.
-> Quem coleta e processa o cartão é o provedor, na página dele. Isso é
-> exigência de segurança (PCI) e te livra de uma responsabilidade enorme.
+> 🔒 **Regra de ouro:** nunca colete número de cartão no seu próprio site,
+> e nunca cole chave secreta em código que vai para o GitHub — segredo
+> mora em `wrangler secret` ou no painel da Cloudflare.
 
-Quando for ligar de verdade, o passo natural é: criar a conta no provedor,
-gerar o link ou as chaves de API **no painel dele** (nunca cole chave
-secreta em código de site estático — ela ficaria visível para qualquer
-visitante) e, para carrinho com total variável, adicionar uma
-Cloudflare Worker como backend mínimo.
-
-## Limitações deste laboratório
+## Limitações honestas deste laboratório
 
 - **Sem pagamento real** — checkout simulado, nenhum valor cobrado.
-- **Sem registro de pedidos** — o número de pedido é fictício e some ao
-  fechar a página; nenhum e-mail é enviado.
-- **Sem estoque, sem frete, sem cupom** — o total é só a soma dos produtos.
-- **Preços moram no navegador** — como tudo roda no cliente, uma pessoa
-  técnica consegue adulterar o total exibido. Numa loja real, quem calcula
-  e confere o valor é o servidor/provedor, nunca o navegador do comprador.
-- **Sem confirmação automática** — não há webhook nem verificação de que
-  um pagamento caiu; isso vem junto com o provedor + backend.
+- **Sem verificação de e-mail** — qualquer pessoa cadastra qualquer e-mail.
+- **Sem recuperação de senha** — esqueceu, só mexendo no banco na mão.
+- **Sem limite de tentativas (rate limit)** no login — numa loja real,
+  isso é obrigatório contra força bruta.
+- **Sem estoque, frete ou cupom** — o total é a soma dos produtos.
+- **Produtos duplicados** em produtos.js e src/catalogo.js (manual).
 
-Mesmo assim, o esqueleto é o de uma loja de verdade: vitrine → carrinho →
-checkout → provedor de pagamento. O laboratório serve para entender esse
-fluxo e testar produtos/preços antes de investir na parte séria.
+Mesmo assim, o esqueleto agora é o de uma loja de verdade:
+vitrine → conta → carrinho → pedido gravado → admin enxergando tudo.
+O próximo degrau natural é o pagamento via Pix com webhook.

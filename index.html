@@ -11,6 +11,8 @@
   <header class="topo">
     <div class="container topo-conteudo">
       <h1 class="logo">Loja Laboratório</h1>
+      <!-- Área do usuário: preenchida pelo app.js conforme o login -->
+      <div id="area-usuario" class="area-usuario"></div>
       <!-- Botão que abre o painel do carrinho -->
       <button id="botao-carrinho" class="botao-carrinho" type="button"
               aria-haspopup="true" aria-expanded="false" aria-controls="painel-carrinho">
@@ -46,13 +48,9 @@
         </div>
 
         <form id="form-checkout" novalidate>
-          <h3>Seus dados</h3>
-
-          <label for="campo-nome">Nome</label>
-          <input id="campo-nome" name="nome" type="text" autocomplete="name" required>
-
-          <label for="campo-email">E-mail</label>
-          <input id="campo-email" name="email" type="email" autocomplete="email" required>
+          <h3>Comprador</h3>
+          <!-- Preenchido pelo app.js com o usuário logado -->
+          <p id="checkout-comprador"></p>
 
           <p id="erro-checkout" class="erro" role="alert" hidden></p>
 
@@ -70,6 +68,54 @@
           </button>
         </form>
       </div>
+    </section>
+
+    <!-- ============ CONTA: LOGIN / CADASTRO ============ -->
+    <!-- Aparece ao clicar em "Entrar" ou ao tentar finalizar
+         a compra sem estar logado -->
+    <section id="conta" class="secao-conta" aria-labelledby="titulo-conta" hidden>
+      <h2 id="titulo-conta">Entrar</h2>
+
+      <form id="form-login" novalidate>
+        <label for="login-email">E-mail</label>
+        <input id="login-email" type="email" autocomplete="email" required>
+        <label for="login-senha">Senha</label>
+        <input id="login-senha" type="password" autocomplete="current-password" required>
+        <p id="erro-login" class="erro" role="alert" hidden></p>
+        <button class="botao-primario" type="submit">Entrar</button>
+        <p class="alternar-conta">Ainda não tem conta?
+          <button id="mostrar-cadastro" type="button">Cadastre-se</button>
+        </p>
+      </form>
+
+      <form id="form-cadastro" novalidate hidden>
+        <label for="cadastro-nome">Nome</label>
+        <input id="cadastro-nome" type="text" autocomplete="name" required>
+        <label for="cadastro-email">E-mail</label>
+        <input id="cadastro-email" type="email" autocomplete="email" required>
+        <label for="cadastro-senha">Senha (mínimo 8 caracteres)</label>
+        <input id="cadastro-senha" type="password" autocomplete="new-password" required>
+        <p id="erro-cadastro" class="erro" role="alert" hidden></p>
+        <button class="botao-primario" type="submit">Criar conta</button>
+        <p class="alternar-conta">Já tem conta?
+          <button id="mostrar-login" type="button">Entrar</button>
+        </p>
+      </form>
+    </section>
+
+    <!-- ============ MEUS PEDIDOS ============ -->
+    <section id="meus-pedidos" class="secao-pedidos" aria-labelledby="titulo-meus-pedidos" hidden>
+      <h2 id="titulo-meus-pedidos">Meus pedidos</h2>
+      <p id="meus-pedidos-vazio" hidden>Você ainda não fez nenhum pedido.</p>
+      <ul id="lista-meus-pedidos" class="lista-pedidos"></ul>
+    </section>
+
+    <!-- ============ PEDIDOS (ADMIN) ============ -->
+    <!-- Só aparece para o usuário com papel admin -->
+    <section id="pedidos-admin" class="secao-pedidos" aria-labelledby="titulo-pedidos-admin" hidden>
+      <h2 id="titulo-pedidos-admin">Pedidos (admin)</h2>
+      <p id="pedidos-admin-vazio" hidden>Nenhum pedido ainda.</p>
+      <ul id="lista-pedidos-admin" class="lista-pedidos"></ul>
     </section>
 
     <!-- ============ CONFIRMAÇÃO ============ -->

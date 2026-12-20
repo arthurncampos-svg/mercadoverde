@@ -23,6 +23,191 @@
 const LINK_PAGAMENTO = ""; // ex.: "https://link.mercadopago.com.br/sualoja"
 
 // ------------------------------------------------------------
+// Usuário logado e chamadas à API (Worker + banco D1)
+// ------------------------------------------------------------
+// A sessão mora num cookie HttpOnly que o JavaScript NÃO lê;
+// para saber quem está logado, perguntamos ao servidor.
+let usuarioAtual = null;
+
+async function api(caminho, opcoes = {}) {
+  const resposta = await fetch(caminho, {
+    headers: { "Content-Type": "application/json" },
+    ...opcoes,
+  });
+  const dados = await resposta.json().catch(() => ({}));
+  if (!resposta.ok) throw new Error(dados.erro || "Algo deu errado. Tente de novo.");
+  return dados;
+}
+
+async function carregarUsuario() {
+  try {
+    usuarioAtual = (await api("/api/eu")).usuario;
+  } catch {
+    usuarioAtual = null; // 401 = ninguém logado
+  }
+  desenharAreaUsuario();
+}
+
+// Topo da página: "Entrar" ou nome + Meus pedidos + Sair
+// (e "Pedidos (admin)" se o usuário for admin).
+function desenharAreaUsuario() {
+  const area = document.getElementById("area-usuario");
+  area.innerHTML = "";
+
+  if (!usuarioAtual) {
+    const botao = document.createElement("button");
+    botao.className = "botao-topo";
+    botao.type = "button";
+    botao.textContent = "Entrar";
+    botao.addEventListener("click", () => mostrarConta("login"));
+    area.appendChild(botao);
+    document.getElementById("meus-pedidos").hidden = true;
+    document.getElementById("pedidos-admin").hidden = true;
+    return;
+  }
+
+  const nome = document.createElement("span");
+  nome.className = "nome-usuario";
+  nome.textContent = `Olá, ${usuarioAtual.nome.split(" ")[0]}`;
+  area.appendChild(nome);
+
+  const botaoPedidos = document.createElement("button");
+  botaoPedidos.className = "botao-topo";
+  botaoPedidos.type = "button";
+  botaoPedidos.textContent = "Meus pedidos";
+  botaoPedidos.addEventListener("click", mostrarMeusPedidos);
+  area.appendChild(botaoPedidos);
+
+  if (usuarioAtual.papel === "admin") {
+    const botaoAdmin = document.createElement("button");
+    botaoAdmin.className = "botao-topo";
+    botaoAdmin.type = "button";
+    botaoAdmin.textContent = "Pedidos (admin)";
+    botaoAdmin.addEventListener("click", mostrarPedidosAdmin);
+    area.appendChild(botaoAdmin);
+  }
+
+  const botaoSair = document.createElement("button");
+  botaoSair.className = "botao-topo";
+  botaoSair.type = "button";
+  botaoSair.textContent = "Sair";
+  botaoSair.addEventListener("click", async () => {
+    await api("/api/logout", { method: "POST" }).catch(() => {});
+    usuarioAtual = null;
+    desenharAreaUsuario();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+  area.appendChild(botaoSair);
+}
+
+// ------------------------------------------------------------
+// Conta: telas de login e cadastro
+// ------------------------------------------------------------
+function mostrarConta(qual) {
+  document.getElementById("conta").hidden = false;
+  document.getElementById("form-login").hidden = qual !== "login";
+  document.getElementById("form-cadastro").hidden = qual !== "cadastro";
+  document.getElementById("titulo-conta").textContent =
+    qual === "login" ? "Entrar" : "Criar conta";
+  document.getElementById("conta").scrollIntoView({ behavior: "smooth" });
+}
+
+async function enviarLogin(evento) {
+  evento.preventDefault();
+  const erro = document.getElementById("erro-login");
+  try {
+    usuarioAtual = (await api("/api/login", {
+      method: "POST",
+      body: JSON.stringify({
+        email: document.getElementById("login-email").value.trim(),
+        senha: document.getElementById("login-senha").value,
+      }),
+    })).usuario;
+    erro.hidden = true;
+    document.getElementById("conta").hidden = true;
+    desenharAreaUsuario();
+    // Se a pessoa veio do carrinho, volta direto ao checkout
+    if (quantidadeTotal() > 0) mostrarCheckout();
+  } catch (e) {
+    erro.textContent = e.message;
+    erro.hidden = false;
+  }
+}
+
+async function enviarCadastro(evento) {
+  evento.preventDefault();
+  const erro = document.getElementById("erro-cadastro");
+  try {
+    usuarioAtual = (await api("/api/cadastro", {
+      method: "POST",
+      body: JSON.stringify({
+        nome: document.getElementById("cadastro-nome").value.trim(),
+        email: document.getElementById("cadastro-email").value.trim(),
+        senha: document.getElementById("cadastro-senha").value,
+      }),
+    })).usuario;
+    erro.hidden = true;
+    document.getElementById("conta").hidden = true;
+    desenharAreaUsuario();
+    if (quantidadeTotal() > 0) mostrarCheckout();
+  } catch (e) {
+    erro.textContent = e.message;
+    erro.hidden = false;
+  }
+}
+
+// ------------------------------------------------------------
+// Pedidos: "Meus pedidos" e a lista do admin
+// ------------------------------------------------------------
+function desenharPedidos(listaId, vazioId, pedidos, comComprador) {
+  const lista = document.getElementById(listaId);
+  lista.innerHTML = "";
+  document.getElementById(vazioId).hidden = pedidos.length > 0;
+
+  for (const pedido of pedidos) {
+    const item = document.createElement("li");
+    item.className = "pedido";
+    const data = new Date(pedido.criadoEm.replace(" ", "T") + "Z")
+      .toLocaleString("pt-BR");
+    item.innerHTML = `
+      <div class="pedido-cabecalho">
+        <strong>Pedido #${pedido.id}</strong>
+        <span>${formatarPreco(pedido.totalCentavos / 100)}</span>
+      </div>
+      <div class="status"></div>
+      <ul class="pedido-itens"></ul>
+    `;
+    item.querySelector(".status").textContent =
+      `${data} · ${pedido.status}` +
+      (comComprador ? ` · ${pedido.comprador.nome} (${pedido.comprador.email})` : "");
+    const itens = item.querySelector(".pedido-itens");
+    for (const i of pedido.itens) {
+      const linha = document.createElement("li");
+      linha.textContent =
+        `${i.nome} × ${i.quantidade} — ${formatarPreco((i.precoCentavos * i.quantidade) / 100)}`;
+      itens.appendChild(linha);
+    }
+    lista.appendChild(item);
+  }
+}
+
+async function mostrarMeusPedidos() {
+  const { pedidos } = await api("/api/meus-pedidos");
+  desenharPedidos("lista-meus-pedidos", "meus-pedidos-vazio", pedidos, false);
+  const secao = document.getElementById("meus-pedidos");
+  secao.hidden = false;
+  secao.scrollIntoView({ behavior: "smooth" });
+}
+
+async function mostrarPedidosAdmin() {
+  const { pedidos } = await api("/api/admin/pedidos");
+  desenharPedidos("lista-pedidos-admin", "pedidos-admin-vazio", pedidos, true);
+  const secao = document.getElementById("pedidos-admin");
+  secao.hidden = false;
+  secao.scrollIntoView({ behavior: "smooth" });
+}
+
+// ------------------------------------------------------------
 // Estado do carrinho
 // ------------------------------------------------------------
 // O carrinho é um objeto { idDoProduto: quantidade }.
@@ -183,6 +368,15 @@ function fecharCarrinho() {
 function mostrarCheckout() {
   fecharCarrinho();
 
+  // Checkout exige login: sem usuário, vai para a tela de conta
+  // (o carrinho fica salvo e o login devolve a pessoa aqui).
+  if (!usuarioAtual) {
+    mostrarConta("login");
+    return;
+  }
+  document.getElementById("checkout-comprador").textContent =
+    `${usuarioAtual.nome} (${usuarioAtual.email})`;
+
   // Monta o resumo a partir do carrinho atual
   const resumo = document.getElementById("resumo-itens");
   resumo.innerHTML = "";
@@ -211,22 +405,11 @@ function mostrarCheckout() {
   const checkout = document.getElementById("checkout");
   checkout.hidden = false;
   checkout.scrollIntoView({ behavior: "smooth" });
-  document.getElementById("campo-nome").focus();
 }
 
-function finalizarPedido(evento) {
+async function finalizarPedido(evento) {
   evento.preventDefault(); // impede o envio normal do formulário
-
-  const nome = document.getElementById("campo-nome").value.trim();
-  const email = document.getElementById("campo-email").value.trim();
   const erro = document.getElementById("erro-checkout");
-
-  // Validação simples (o navegador também valida type="email")
-  if (!nome || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    erro.textContent = "Preencha seu nome e um e-mail válido para continuar.";
-    erro.hidden = false;
-    return;
-  }
   erro.hidden = true;
 
   // --- Pagamento real: redireciona para o provedor ---
@@ -235,26 +418,34 @@ function finalizarPedido(evento) {
     return;
   }
 
-  // --- Pagamento simulado (modo laboratório) ---
-  // Gera um número de pedido fictício, mostra a confirmação
-  // e limpa o carrinho. Nenhum dado sai do navegador.
-  const numeroPedido =
-    "LAB-" + Math.random().toString(36).slice(2, 8).toUpperCase();
-  const total = formatarPreco(totalCarrinho());
+  // --- Pagamento simulado, mas pedido DE VERDADE no banco ---
+  // Enviamos só os itens; o servidor recalcula o total a partir
+  // do catálogo dele e grava o pedido ligado ao usuário logado.
+  const itens = Object.entries(carrinho).map(([id, quantidade]) => ({ id, quantidade }));
+  try {
+    const { pedido } = await api("/api/pedidos", {
+      method: "POST",
+      body: JSON.stringify({ itens }),
+    });
 
-  document.getElementById("confirmacao-texto").textContent =
-    `Obrigado, ${nome}! Pedido ${numeroPedido} no valor de ${total} ` +
-    `confirmado (pagamento simulado — nenhum valor foi cobrado). ` +
-    `Numa loja real, o comprovante iria para ${email}.`;
+    document.getElementById("confirmacao-texto").textContent =
+      `Obrigado, ${usuarioAtual.nome.split(" ")[0]}! Pedido #${pedido.id} ` +
+      `no valor de ${formatarPreco(pedido.totalCentavos / 100)} gravado no ` +
+      `banco de dados (pagamento simulado — nenhum valor foi cobrado). ` +
+      `Veja em "Meus pedidos", no topo da página.`;
 
-  carrinho = {};
-  salvarCarrinho();
-  desenharCarrinho();
+    carrinho = {};
+    salvarCarrinho();
+    desenharCarrinho();
 
-  document.getElementById("checkout").hidden = true;
-  const confirmacao = document.getElementById("confirmacao");
-  confirmacao.hidden = false;
-  confirmacao.scrollIntoView({ behavior: "smooth" });
+    document.getElementById("checkout").hidden = true;
+    const confirmacao = document.getElementById("confirmacao");
+    confirmacao.hidden = false;
+    confirmacao.scrollIntoView({ behavior: "smooth" });
+  } catch (e) {
+    erro.textContent = e.message;
+    erro.hidden = false;
+  }
 }
 
 // ------------------------------------------------------------
@@ -281,5 +472,13 @@ document.getElementById("botao-continuar").addEventListener("click", () => {
   window.scrollTo({ top: 0, behavior: "smooth" });
 });
 
+document.getElementById("form-login").addEventListener("submit", enviarLogin);
+document.getElementById("form-cadastro").addEventListener("submit", enviarCadastro);
+document.getElementById("mostrar-cadastro")
+  .addEventListener("click", () => mostrarConta("cadastro"));
+document.getElementById("mostrar-login")
+  .addEventListener("click", () => mostrarConta("login"));
+
 montarVitrine();
 desenharCarrinho();
+carregarUsuario(); // pergunta ao servidor quem está logado

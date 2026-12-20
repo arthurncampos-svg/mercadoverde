@@ -248,3 +248,35 @@ form input {
     gap: 2rem;
   }
 }
+
+/* ---------- Conta (cadastro/login/pedidos) ---------- */
+.area-usuario { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.area-usuario .nome-usuario { font-weight: 600; }
+.botao-topo {
+  background: transparent; color: #fff; border: 1px solid #fff;
+  border-radius: 999px; padding: 0.4rem 0.9rem; font-size: 0.95rem;
+  font-weight: 600; cursor: pointer;
+}
+.botao-topo:hover { background: rgba(255,255,255,0.15); }
+.secao-conta, .secao-pedidos {
+  background: #fff; border: 1px solid var(--borda);
+  border-radius: 0.75rem; padding: 1.25rem; margin-bottom: 2rem;
+}
+.secao-conta form { display: flex; flex-direction: column; gap: 0.5rem; max-width: 24rem; }
+.secao-conta input {
+  padding: 0.6rem; border: 1px solid var(--borda);
+  border-radius: 0.5rem; font-size: 1rem;
+}
+.alternar-conta { margin-top: 1rem; }
+.alternar-conta button {
+  background: none; border: none; color: var(--verde);
+  font-weight: 600; cursor: pointer; padding: 0; font-size: 1rem;
+  text-decoration: underline;
+}
+.lista-pedidos { list-style: none; padding: 0; margin: 0; display: grid; gap: 1rem; }
+.pedido {
+  border: 1px solid var(--borda); border-radius: 0.75rem; padding: 1rem;
+}
+.pedido-cabecalho { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; }
+.pedido-itens { margin: 0.5rem 0; padding-left: 1.25rem; color: var(--texto-suave); }
+.pedido .status { color: var(--texto-suave); font-size: 0.9rem; }
