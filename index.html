@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Loja Laboratório</title>
+  <meta name="description" content="Loja de teste: vitrine, carrinho e checkout simulado.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topo">
+    <div class="container topo-conteudo">
+      <h1 class="logo">Loja Laboratório</h1>
+      <!-- Botão que abre o painel do carrinho -->
+      <button id="botao-carrinho" class="botao-carrinho" type="button"
+              aria-haspopup="true" aria-expanded="false" aria-controls="painel-carrinho">
+        Carrinho
+        <span id="contador-carrinho" class="contador" aria-label="itens no carrinho">0</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Aviso de que é um laboratório -->
+    <p class="aviso-laboratorio" role="note">
+      Site de teste: nenhum produto é vendido e nenhum valor é cobrado aqui.
+    </p>
+
+    <!-- ============ VITRINE ============ -->
+    <!-- Os cards são montados pelo app.js a partir de produtos.js -->
+    <section aria-labelledby="titulo-vitrine">
+      <h2 id="titulo-vitrine">Produtos</h2>
+      <div id="vitrine" class="vitrine"></div>
+    </section>
+
+    <!-- ============ CHECKOUT ============ -->
+    <!-- Fica escondido até clicar em "Finalizar compra" no carrinho -->
+    <section id="checkout" class="checkout" aria-labelledby="titulo-checkout" hidden>
+      <h2 id="titulo-checkout">Finalizar compra</h2>
+
+      <div class="checkout-grade">
+        <div>
+          <h3>Resumo do pedido</h3>
+          <ul id="resumo-itens" class="resumo-itens"></ul>
+          <p class="resumo-total">Total: <strong id="resumo-total">R$ 0,00</strong></p>
+        </div>
+
+        <form id="form-checkout" novalidate>
+          <h3>Seus dados</h3>
+
+          <label for="campo-nome">Nome</label>
+          <input id="campo-nome" name="nome" type="text" autocomplete="name" required>
+
+          <label for="campo-email">E-mail</label>
+          <input id="campo-email" name="email" type="email" autocomplete="email" required>
+
+          <p id="erro-checkout" class="erro" role="alert" hidden></p>
+
+          <!-- O texto deste botão muda se um link de pagamento real
+               for configurado no app.js (constante LINK_PAGAMENTO) -->
+          <button id="botao-pagar" class="botao-primario" type="submit">
+            Pagar (simulado)
+          </button>
+          <p class="nota-pagamento" id="nota-pagamento">
+            Pagamento simulado — nenhum valor é cobrado.
+          </p>
+
+          <button id="botao-voltar" class="botao-secundario" type="button">
+            Voltar para a vitrine
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- ============ CONFIRMAÇÃO ============ -->
+    <section id="confirmacao" class="confirmacao" aria-labelledby="titulo-confirmacao" hidden>
+      <h2 id="titulo-confirmacao">Pedido confirmado!</h2>
+      <p id="confirmacao-texto"></p>
+      <button id="botao-continuar" class="botao-primario" type="button">
+        Continuar comprando
+      </button>
+    </section>
+  </main>
+
+  <!-- ============ PAINEL DO CARRINHO ============ -->
+  <!-- Fundo escuro atrás do painel; clicar nele fecha o carrinho -->
+  <div id="fundo-carrinho" class="fundo-carrinho" hidden></div>
+
+  <aside id="painel-carrinho" class="painel-carrinho" aria-labelledby="titulo-carrinho" hidden>
+    <div class="painel-cabecalho">
+      <h2 id="titulo-carrinho">Seu carrinho</h2>
+      <button id="botao-fechar-carrinho" class="botao-fechar" type="button"
+              aria-label="Fechar carrinho">×</button>
+    </div>
+
+    <p id="carrinho-vazio">Seu carrinho está vazio.</p>
+
+    <!-- Itens montados pelo app.js -->
+    <ul id="lista-carrinho" class="lista-carrinho"></ul>
+
+    <div id="carrinho-rodape" class="carrinho-rodape" hidden>
+      <p class="carrinho-total">Total: <strong id="total-carrinho">R$ 0,00</strong></p>
+      <button id="botao-finalizar" class="botao-primario" type="button">
+        Finalizar compra
+      </button>
+    </div>
+  </aside>
+
+  <footer class="rodape">
+    <div class="container">
+      <p>Loja Laboratório — site de teste para aprender como uma loja funciona.</p>
+    </div>
+  </footer>
+
+  <!-- produtos.js primeiro: é ele que define a lista PRODUTOS -->
+  <script src="produtos.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
