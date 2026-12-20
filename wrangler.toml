@@ -18,13 +18,12 @@ binding = "ASSETS"
 run_worker_first = ["/api/*"]
 
 # Banco de dados D1 (SQLite).
-# >>> PASSO MANUAL: crie o banco (README, passo 1) e cole o
-# >>> database_id dele na linha abaixo, substituindo o texto
-# >>> entre aspas. Sem isso, a API não funciona.
+# O database_id abaixo é o do banco "mercadoverde" já criado
+# na Cloudflare (é só um identificador, não é segredo).
 [[d1_databases]]
 binding = "DB"
 database_name = "mercadoverde"
-database_id = "COLE_AQUI_O_DATABASE_ID_DO_D1"
+database_id = "54dd1fad-b23f-4cb7-a7b4-c6c804fe4d70"
 
 # Segredos NÃO vão neste arquivo (ele vai para o GitHub!).
 # O SETUP_TOKEN (criação do admin) é cadastrado com:
