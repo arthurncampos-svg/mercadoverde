@@ -25,6 +25,16 @@ binding = "DB"
 database_name = "mercadoverde"
 database_id = "54dd1fad-b23f-4cb7-a7b4-c6c804fe4d70"
 
+# Preview (wrangler preview / builds de branches que não são a
+# de produção): por decisão temporária, o preview usa o MESMO
+# banco D1 "mercadoverde" da produção. Ou seja, cadastro e
+# pedido feitos no preview gravam no banco de verdade. Se um
+# dia quiser isolar, crie um banco "mercadoverde-preview" e
+# troque o database_id abaixo pelo dele.
+[[previews.d1_databases]]
+binding = "DB"
+database_id = "54dd1fad-b23f-4cb7-a7b4-c6c804fe4d70"
+
 # Segredos NÃO vão neste arquivo (ele vai para o GitHub!).
 # O SETUP_TOKEN (criação do admin) é cadastrado com:
 #   npx wrangler secret put SETUP_TOKEN
