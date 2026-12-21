@@ -1,5 +1,5 @@
 // ============================================================
-// Loja Laboratório — lógica da loja (vitrine, carrinho, checkout)
+// Mercado Verde — lógica da loja (vitrine, carrinho, checkout)
 // Sem framework e sem build: é só abrir o index.html.
 // Os produtos ficam em produtos.js.
 // ============================================================
