@@ -1,4 +1,4 @@
-# Mercado Verde — Loja Laboratório (v2: com banco de dados)
+# Mercado Verde (v2: com banco de dados)
 
 Loja de teste para aprender como uma loja funciona: vitrine, carrinho,
 **cadastro e login de usuários**, checkout que **grava o pedido num banco
